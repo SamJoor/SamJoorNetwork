@@ -41,7 +41,8 @@ export default function ChessPage() {
     gamesPlayed: number;
   } | null>(null);
 
-  const aiMoves = useRef<{ positionFen: string; uci: string }[]>([]);
+  // Signed ticket for the current game; the server only scores ticketed games.
+  const ticketRef = useRef<Promise<string | null> | null>(null);
 
   // Engine worker
   const engineRef = useRef<Worker | null>(null);
@@ -154,6 +155,25 @@ export default function ChessPage() {
   useEffect(() => {
     if (username) localStorage.setItem("chess_username", username);
   }, [username]);
+
+  /* ---------------- Game ticket + player token ---------------- */
+
+  function requestTicket(level: Difficulty) {
+    ticketRef.current = fetch("/api/chess/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ difficulty: level }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (typeof d?.ticket === "string" ? d.ticket : null))
+      .catch(() => null);
+  }
+
+  // New ticket whenever a fresh game starts or the difficulty changes before the first move.
+  useEffect(() => {
+    if (game.history().length === 0) requestTicket(difficulty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [difficulty]);
 
   /* ---------------- Learned (Supabase book) ---------------- */
 
@@ -286,11 +306,6 @@ export default function ChessPage() {
       return;
     }
 
-    aiMoves.current.push({
-      positionFen: fenBefore,
-      uci: `${move.from}${move.to}${move.promotion ?? ""}`,
-    });
-
     setLastMoveSquares({
       [move.from]: { background: "rgba(255, 0, 0, 0.28)" },
       [move.to]: { background: "rgba(255, 0, 0, 0.28)" },
@@ -406,45 +421,35 @@ export default function ChessPage() {
   setThinking(false);
   setResultSaveError(null);
 
-  if (!username.trim()) {
+  // The server replays these moves to score the game and teach the bot.
+  const moves = (game.history({ verbose: true }) as any[]).map(
+    (m) => `${m.from}${m.to}${m.promotion ?? ""}`,
+  );
+  const name = username.trim();
+  if (!name) {
     setResultSaveError("Enter a name above before playing to appear on the leaderboard.");
-  } else {
-    // ✅ Fire-and-forget backend updates (don’t block UI)
-    try {
-      const res = await fetch("/api/chess/result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username,
-          winner,
-          playerColor: "w",
-          difficulty,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setResultSaveError(data?.error || "Result wasn't saved.");
-      } else {
-        setEloChange(data.elo ?? null);
-      }
-    } catch (e) {
-      console.error("result update failed", e);
-      setResultSaveError("Result wasn't saved — network error.");
-    }
   }
 
   try {
-    await fetch("/api/chess/log", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        outcome,
-        moves: aiMoves.current,
-      }),
-    });
+    const ticket = ticketRef.current ? await ticketRef.current : null;
+    if (!ticket) {
+      if (name) setResultSaveError("Result wasn't saved: this game didn't get a ticket. Try a new game.");
+    } else {
+      const res = await fetch("/api/chess/result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(name ? { ticket, moves, username: name } : { ticket, moves }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (name) setResultSaveError(data?.error || "Result wasn't saved.");
+      } else if (name) {
+        setEloChange(data.elo ?? null);
+      }
+    }
   } catch (e) {
-    console.error("log update failed", e);
+    console.error("result update failed", e);
+    if (name) setResultSaveError("Result wasn't saved — network error.");
   }
 
   // Refresh leaderboard + model rank after backend commits
@@ -456,7 +461,7 @@ export default function ChessPage() {
 
   function resetGame() {
     game.reset();
-    aiMoves.current = [];
+    requestTicket(difficulty);
     setFen(game.fen());
     setGameOver(false);
     setResult(null);
