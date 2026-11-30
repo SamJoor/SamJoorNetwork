@@ -8,9 +8,12 @@ type RateBucket = {
 const buckets = new Map<string, RateBucket>();
 
 function clientId(req: Request) {
+  // Prefer the headers Vercel sets itself; visitors can't spoof these. Fall back
+  // to X-Forwarded-For (also overwritten by Vercel) for local dev and other hosts.
   return (
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
     "local"
   );
 }

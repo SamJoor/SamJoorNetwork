@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/server/supabase";
 import { isFen, rateLimit } from "@/lib/server/apiGuards";
 
+const MIN_PLAYS = 3;
+
 function positionKey(fen: string) {
   return fen.split(" ").slice(0, 4).join(" ");
 }
@@ -20,17 +22,20 @@ export async function GET(req: Request) {
     .select("uci, plays, wins, draws, losses")
     .eq("position_key", key);
 
-  if (error || !data || data.length === 0) {
+  // A move needs a few verified games behind it before the bot trusts it, so a
+  // single game can't set the book move for everyone.
+  const trusted = (data ?? []).filter((r) => (r.plays ?? 0) >= MIN_PLAYS);
+  if (error || trusted.length === 0) {
     return NextResponse.json({ move: null });
   }
 
-  const totalPlays = data.reduce((a, r) => a + (r.plays ?? 0), 0) || 1;
+  const totalPlays = trusted.reduce((a, r) => a + (r.plays ?? 0), 0) || 1;
   const C = 0.9; // exploration
 
   let bestUci: string | null = null;
   let bestScore = -Infinity;
 
-  for (const r of data) {
+  for (const r of trusted) {
     const plays = Math.max(1, r.plays ?? 0);
     const wins = r.wins ?? 0;
     const draws = r.draws ?? 0;

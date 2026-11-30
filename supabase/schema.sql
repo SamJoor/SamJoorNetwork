@@ -73,3 +73,4 @@ create table if not exists egg_events (
   created_at timestamptz not null default now()
 );
 alter table egg_events enable row level security;
+create unique index if not exists egg_events_egg_name_unique on egg_events (egg_id, lower(name));
