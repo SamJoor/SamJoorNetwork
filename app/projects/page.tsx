@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Github } from "lucide-react";
-import ProjectFlipCard, { type ProjectCardData } from "@/components/ProjectFlipCard";
+import { type ProjectCardData } from "@/components/ProjectFlipCard";
+import ProjectsGrid from "@/components/ProjectsGrid";
 import TerminalSiteNav from "@/components/TerminalSiteNav";
 
 export const metadata = { title: "Projects | SamJoor.com" };
@@ -8,6 +9,7 @@ export const metadata = { title: "Projects | SamJoor.com" };
 const projects: ProjectCardData[] = [
   {
     title: "Data Science Capstone",
+    image: "/projects/capstone.jpg",
     date: "2026",
     blurb: "A behavior-based malware detection pipeline: cleans a dataset, trains and evaluates scikit-learn models, and generates figures summarizing detection performance.",
     tags: ["Python", "Malware Detection", "scikit-learn", "Modeling"],
@@ -15,6 +17,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "Oweba",
+    image: "/projects/oweba.jpg",
     date: "2026",
     blurb: "A premium web design business I built end to end: marketing site with services, process, and portfolio pages, 3D visuals, and an AI-assisted workflow.",
     tags: ["Next.js", "Three.js", "OpenAI", "Framer Motion"],
@@ -25,6 +28,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "Saints Lawn Maintenance",
+    image: "/projects/saints.jpg",
     date: "2026",
     blurb: "A client website built over the summer for a family-owned lawn care and landscaping business in the Greater Houston area, with service info, a photo gallery, and quote requests.",
     tags: ["Next.js", "Client Site", "Vercel"],
@@ -32,6 +36,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "QUPDT Website",
+    image: "/projects/qupdt.jpg",
     date: "2025",
     blurb: "A fraternity website project focused on clear information architecture, public presentation, and deployment.",
     tags: ["TypeScript", "Web", "Organization Site", "Vercel"],
@@ -42,6 +47,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "QU Poker & Strategy Club App",
+    image: "/projects/poker.jpg",
     date: "2026",
     blurb: "Production-oriented Expo/React Native app for a university poker strategy club: member signups, QR check-ins, engagement points, rewards, and practice-match leaderboards, all non-gambling.",
     tags: ["React Native", "Expo", "TypeScript", "Supabase"],
@@ -49,6 +55,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "Chess Minigame",
+    image: "/projects/chess.jpg",
     date: "2026",
     blurb: "Chess minigame vs AI opponent that learns each game.",
     tags: ["Next.js", "Chess.js", "AI", "Game Logic"],
@@ -59,6 +66,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "Python Projects",
+    image: "/projects/python.jpg",
     date: "2025",
     blurb: "A collection of Python coursework and experiments that show the programming side of the data science track.",
     tags: ["Python", "Scripting", "Coursework", "Problem Solving"],
@@ -66,6 +74,7 @@ const projects: ProjectCardData[] = [
   },
   {
     title: "Java Projects",
+    image: "/projects/java.jpg",
     date: "2025",
     blurb: "Java class projects and practice work, useful as a clean Computer Science signal beside the web and Python work.",
     tags: ["Java", "Computer Science", "OOP", "Coursework"],
@@ -96,11 +105,7 @@ export default function ProjectsPage() {
           </a>
         </div>
 
-        <div className="projects-fit-grid">
-          {projects.map((project) => (
-            <ProjectFlipCard key={project.title} project={project} />
-          ))}
-        </div>
+        <ProjectsGrid projects={projects} />
       </div>
     </main>
   );
