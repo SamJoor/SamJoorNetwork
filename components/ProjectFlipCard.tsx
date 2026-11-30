@@ -14,6 +14,7 @@ export type ProjectCardData = {
   blurb: string;
   tags: string[];
   links: ProjectLink[];
+  image?: string;
 };
 
 export default function ProjectFlipCard({ project }: { project: ProjectCardData }) {

@@ -31,6 +31,14 @@ const utilityCommands = [
 ];
 
 const allCommands = [...commands, ...utilityCommands];
+
+const introLines: Omit<GatewayLine, "id">[] = [
+  { kind: "success", text: "Available commands:" },
+  ...commands.map((command) => ({
+    kind: "command" as const,
+    text: command.name.padEnd(10) + command.text,
+  })),
+];
 const commandNames = allCommands.map((command) => command.name);
 const resumeHref = "/SAM_JOOR_RESUME.pdf";
 const resumeDownloadName = "SAM_JOOR_RESUME.pdf";
@@ -53,12 +61,20 @@ export default function TerminalGateway() {
   ]);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const introTimers = useRef<number[]>([]);
+  const introDone = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
   useEffect(() => {
+    // Reduced-motion visitors get the finished intro right away.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finishIntro();
+      return;
+    }
+
     let index = 0;
     const interval = window.setInterval(() => {
       index += 1;
@@ -70,28 +86,41 @@ export default function TerminalGateway() {
 
       if (index >= welcomeText.length) {
         window.clearInterval(interval);
-        window.setTimeout(() => {
-          setLines((current) =>
-            current.map((line) => (line.id === 2 ? { ...line, kind: "text" as const, text: welcomeText } : line)),
-          );
+        introTimers.current.push(
+          window.setTimeout(() => {
+            setLines((current) =>
+              current.map((line) => (line.id === 2 ? { ...line, kind: "text" as const, text: welcomeText } : line)),
+            );
 
-          const introLines: Omit<GatewayLine, "id">[] = [
-            { kind: "success", text: "Available commands:" },
-            ...commands.map((command) => ({
-              kind: "command" as const,
-              text: command.name.padEnd(10) + command.text,
-            })),
-          ];
-
-          introLines.forEach((line, lineIndex) => {
-            window.setTimeout(() => append([line]), lineIndex * commandLineDelayMs);
-          });
-        }, commandIntroDelayMs);
+            introLines.forEach((line, lineIndex) => {
+              introTimers.current.push(
+                window.setTimeout(() => {
+                  append([line]);
+                  if (lineIndex === introLines.length - 1) introDone.current = true;
+                }, lineIndex * commandLineDelayMs),
+              );
+            });
+          }, commandIntroDelayMs),
+        );
       }
     }, welcomeTypingMs);
+    introTimers.current.push(interval);
 
-    return () => window.clearInterval(interval);
+    const timers = introTimers.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
   }, []);
+
+  // Any key or click during the intro shows it all at once.
+  function finishIntro() {
+    if (introDone.current) return;
+    introDone.current = true;
+    introTimers.current.forEach((id) => window.clearTimeout(id));
+    introTimers.current = [];
+    setLines([
+      { id: 2, kind: "text", text: welcomeText },
+      ...introLines.map((line, index) => ({ ...line, id: 3 + index })),
+    ]);
+  }
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight });
@@ -280,7 +309,12 @@ export default function TerminalGateway() {
   ].filter(Boolean).join(" ");
 
   return (
-    <main className={isFullscreen ? "sj-gateway is-terminal-fullscreen" : "sj-gateway"} onClick={() => inputRef.current?.focus()}>
+    <main
+      className={isFullscreen ? "sj-gateway is-terminal-fullscreen" : "sj-gateway"}
+      onClick={() => inputRef.current?.focus()}
+      onKeyDown={finishIntro}
+      onPointerDown={finishIntro}
+    >
       <section className={terminalClassName} aria-label="SamJoor.com terminal gateway">
         <div className="sj-gateway-top">
           <div className="sj-gateway-brand">
@@ -304,7 +338,9 @@ export default function TerminalGateway() {
           </div>
         </div>
         <div className="sj-gateway-body" ref={bodyRef}>
-          {lines.map((line) => <GatewayOutput key={line.id} line={line} />)}
+          {lines.map((line) => (
+            <GatewayOutput key={line.id} line={line} onRun={(command) => void runCommand(command)} />
+          ))}
           <form className="sj-gateway-input" onSubmit={submit}>
             <label htmlFor="gateway-terminal-input">Visitor@SamJoor.com:~$</label>
             <div className="sj-gateway-entry" aria-hidden="true">
@@ -342,7 +378,7 @@ export default function TerminalGateway() {
   );
 }
 
-function GatewayOutput({ line }: { line: GatewayLine }) {
+function GatewayOutput({ line, onRun }: { line: GatewayLine; onRun: (command: string) => void }) {
   if (line.kind === "prompt") return <p><span>Visitor@SamJoor.com:~$</span> {line.text}</p>;
   if (line.kind === "typing") {
     return (
@@ -358,7 +394,13 @@ function GatewayOutput({ line }: { line: GatewayLine }) {
     const [name, ...rest] = line.text.trim().split(/\s+/);
     return (
       <div className="sj-gateway-command">
-        <b>{name}</b>
+        <button
+          type="button"
+          className="sj-gateway-command-name"
+          onClick={() => onRun(name)}
+        >
+          {name}
+        </button>
         <span>{rest.join(" ")}</span>
       </div>
     );
